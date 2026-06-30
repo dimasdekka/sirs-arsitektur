@@ -1,0 +1,115 @@
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id        String   @id @default(uuid())
+  nama      String
+  email     String   @unique
+  password  String   // Hashed
+  role      String   // admin_pendaftaran, dokter, perawat, apoteker, kasir, manajemen, superadmin
+  createdAt DateTime @default(now())
+}
+
+model Pasien {
+  id           String      @id @default(uuid())
+  no_rm        String      @unique // Nomor Rekam Medis (e.g. RM-XXXXXX)
+  nama         String
+  nik          String      @unique
+  tgl_lahir    DateTime
+  jenis_kelamin String     // Laki-laki / Perempuan
+  alamat       String
+  no_bpjs      String?
+  kunjungan    Kunjungan[]
+  createdAt    DateTime    @default(now())
+}
+
+model Kunjungan {
+  id             String            @id @default(uuid())
+  pasien_id      String
+  pasien         Pasien            @relation(fields: [pasien_id], references: [id], onDelete: Cascade)
+  jenis          String            // rajal, igd, ranap
+  status         String            // antrean, diperiksa, selesai
+  tgl_kunjungan  DateTime          @default(now())
+  dokter_id      String            // ID User yang bertindak sebagai dokter
+  rekamMedis     RekamMedis?
+  rujukan        RujukanPenunjang[]
+  resep          Resep[]
+  tagihan        Tagihan?
+  createdAt      DateTime          @default(now())
+}
+
+model RekamMedis {
+  id              String    @id @default(uuid())
+  kunjungan_id    String    @unique
+  kunjungan       Kunjungan @relation(fields: [kunjungan_id], references: [id], onDelete: Cascade)
+  anamnesis       String
+  diagnosis       String
+  catatan_dokter  String
+  created_by      String    // ID User dokter
+  createdAt       DateTime  @default(now())
+}
+
+model RujukanPenunjang {
+  id           String    @id @default(uuid())
+  kunjungan_id String
+  kunjungan    Kunjungan @relation(fields: [kunjungan_id], references: [id], onDelete: Cascade)
+  jenis        String    // lab, radiologi
+  hasil        String?   // Hasil pemeriksaan (jika ada)
+  status       String    // pending, selesai
+  createdAt    DateTime  @default(now())
+}
+
+model Resep {
+  id           String      @id @default(uuid())
+  kunjungan_id String
+  kunjungan    Kunjungan   @relation(fields: [kunjungan_id], references: [id], onDelete: Cascade)
+  dokter_id    String      // ID User dokter
+  status       String      // pending, diverifikasi, diserahkan
+  items        ResepItem[]
+  createdAt    DateTime    @default(now())
+}
+
+model ResepItem {
+  id       String @id @default(uuid())
+  resep_id String
+  resep    Resep  @relation(fields: [resep_id], references: [id], onDelete: Cascade)
+  obat_id  String
+  obat     Obat   @relation(fields: [obat_id], references: [id], onDelete: Cascade)
+  jumlah   Int
+}
+
+model Obat {
+  id        String      @id @default(uuid())
+  nama_obat String      @unique
+  satuan    String      // tablet, botol, pcs, dll
+  stok      Int
+  harga     Float
+  resepItem ResepItem[]
+  createdAt DateTime    @default(now())
+}
+
+model Tagihan {
+  id           String        @id @default(uuid())
+  kunjungan_id String        @unique
+  kunjungan    Kunjungan     @relation(fields: [kunjungan_id], references: [id], onDelete: Cascade)
+  total        Float
+  metode_bayar String        // tunai, bpjs
+  status       String        // pending, lunas
+  items        TagihanItem[]
+  createdAt    DateTime      @default(now())
+}
+
+model TagihanItem {
+  id         String   @id @default(uuid())
+  tagihan_id String
+  tagihan    Tagihan  @relation(fields: [tagihan_id], references: [id], onDelete: Cascade)
+  deskripsi  String
+  jumlah     Int
+  harga      Float
+}
